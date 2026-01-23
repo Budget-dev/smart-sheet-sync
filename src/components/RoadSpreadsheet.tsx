@@ -54,19 +54,27 @@ const RoadSpreadsheet = () => {
   const spreadsheetRef = useRef<any>(null);
   const [lastSaved, setLastSaved] = useState<string>("");
 
-  // Save to localStorage
-  const saveData = () => {
-    if (spreadsheetRef.current?.worksheets?.[0]) {
-      const data = spreadsheetRef.current.worksheets[0].getData();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      setLastSaved(new Date().toLocaleTimeString());
-    }
-  };
-
   useEffect(() => {
     if (containerRef.current && !spreadsheetRef.current) {
       const data = loadData();
       
+      // Save function that uses the worksheet instance directly
+      const saveToStorage = (worksheet?: any) => {
+        try {
+          // Try worksheet passed to event, fallback to ref
+          const ws = worksheet || spreadsheetRef.current?.[0];
+          if (ws && typeof ws.getData === 'function') {
+            const currentData = ws.getData();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentData));
+            setLastSaved(new Date().toLocaleTimeString());
+            console.log("Data saved to localStorage:", currentData.length, "rows");
+          }
+        } catch (e) {
+          console.error("Save error:", e);
+        }
+      };
+
+      // Create spreadsheet - returns array of worksheets in v5
       spreadsheetRef.current = jspreadsheet(containerRef.current, {
         worksheets: [{
           data,
@@ -87,20 +95,24 @@ const RoadSpreadsheet = () => {
           allowDeleteColumn: false,
           allowRenameColumn: false,
         }],
-        onchange: saveData,
-        oninsertrow: saveData,
-        ondeleterow: saveData,
-        onmoverow: saveData,
-        onsort: saveData,
+        // Event handlers receive worksheet as first argument
+        onchange: (worksheet: any) => saveToStorage(worksheet),
+        oninsertrow: (worksheet: any) => saveToStorage(worksheet),
+        ondeleterow: (worksheet: any) => saveToStorage(worksheet),
+        onmoverow: (worksheet: any) => saveToStorage(worksheet),
+        onsort: (worksheet: any) => saveToStorage(worksheet),
       });
 
-      // Initial save timestamp
+      // Initial save
       setLastSaved(new Date().toLocaleTimeString());
+      console.log("Spreadsheet initialized, localStorage key:", STORAGE_KEY);
     }
 
     return () => {
-      if (spreadsheetRef.current?.el) {
-        spreadsheetRef.current.el.innerHTML = "";
+      if (spreadsheetRef.current) {
+        // Clean up - v5 returns array of worksheets
+        const container = containerRef.current;
+        if (container) container.innerHTML = "";
         spreadsheetRef.current = null;
       }
     };
@@ -109,9 +121,14 @@ const RoadSpreadsheet = () => {
   const handleReset = () => {
     if (confirm("Reset all data to original? This cannot be undone.")) {
       localStorage.removeItem(STORAGE_KEY);
-      if (spreadsheetRef.current?.worksheets?.[0]) {
-        spreadsheetRef.current.worksheets[0].setData(convertToArrayData(initialData.roadSections));
-        saveData();
+      // v5 returns array of worksheets directly
+      const ws = spreadsheetRef.current?.[0];
+      if (ws && typeof ws.setData === 'function') {
+        ws.setData(convertToArrayData(initialData.roadSections));
+        // Save the reset data
+        const data = ws.getData();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        setLastSaved(new Date().toLocaleTimeString());
       }
     }
   };
