@@ -41,25 +41,143 @@ const Approach = () => {
             </ol>
           </section>
 
-          {/* Key Code */}
+          {/* Full JavaScript Code */}
           <section className="bg-card rounded-xl p-6 shadow-sm border border-border">
-            <h2 className="text-xl font-semibold text-foreground mb-4">Key Implementation</h2>
-            <pre className="bg-header text-header-foreground p-4 rounded-lg overflow-x-auto text-sm">
-{`// Load: localStorage first, fallback to JSON
-const loadData = () => {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored) return JSON.parse(stored);
-  return convertToArrayData(initialData);
+            <h2 className="text-xl font-semibold text-foreground mb-4">Complete JavaScript Code</h2>
+            <p className="text-muted-foreground mb-4">Copy this code to implement localStorage persistence with jspreadsheet-ce v5:</p>
+            <pre className="bg-header text-header-foreground p-4 rounded-lg overflow-x-auto text-sm leading-relaxed">
+{`import jspreadsheet from "jspreadsheet-ce";
+import "jsuites/dist/jsuites.css";
+import "jspreadsheet-ce/dist/jspreadsheet.css";
+import initialData from "./roadData.json";
+
+const STORAGE_KEY = "roadsheet_data";
+
+// Column definitions
+const columns = [
+  { type: "text", title: "Section Code", width: 120 },
+  { type: "text", title: "Road Name", width: 220 },
+  { type: "numeric", title: "Lanes", width: 70 },
+  { type: "numeric", title: "Length (m)", width: 100 },
+  { type: "dropdown", title: "Surface Type", width: 110, 
+    source: ["Asphalt", "Concrete", "Interlock"] },
+  { type: "dropdown", title: "Condition", width: 100, 
+    source: ["Good", "Fair", "Poor"] },
+  { type: "calendar", title: "Last Maintenance", width: 130 },
+  { type: "numeric", title: "Cost", width: 110, mask: "#,##0" },
+  { type: "checkbox", title: "Warranty", width: 80 },
+  { type: "text", title: "Remarks", width: 200 },
+];
+
+// Convert JSON objects to array format
+const convertToArrayData = (sections) => {
+  return sections.map((s) => [
+    s.sectionCode,
+    s.roadName,
+    s.lane,
+    s.length,
+    s.surfaceType,
+    s.condition,
+    s.lastMaintenanceDate,
+    s.maintenanceCost,
+    s.underWarranty,
+    s.remarks,
+  ]);
 };
 
-// Save on any change
-jspreadsheet(container, {
-  data: loadData(),
-  onchange: () => saveToLocalStorage(),
-  onsort: () => saveToLocalStorage(),
-  oninsertrow: () => saveToLocalStorage(),
-  ondeleterow: () => saveToLocalStorage(),
-});`}
+// Load data: localStorage first, fallback to JSON
+const loadData = () => {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return convertToArrayData(initialData.roadSections);
+    }
+  }
+  return convertToArrayData(initialData.roadSections);
+};
+
+// Initialize spreadsheet
+const container = document.getElementById("spreadsheet");
+let spreadsheetInstance = null;
+
+const saveToStorage = (worksheet) => {
+  try {
+    // worksheet is passed by event, or use first worksheet from instance
+    const ws = worksheet || spreadsheetInstance?.[0];
+    if (ws && typeof ws.getData === "function") {
+      const data = ws.getData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      console.log("Saved:", data.length, "rows");
+    }
+  } catch (e) {
+    console.error("Save error:", e);
+  }
+};
+
+// Create spreadsheet - returns array of worksheets in v5
+spreadsheetInstance = jspreadsheet(container, {
+  worksheets: [{
+    data: loadData(),
+    columns,
+    tableOverflow: true,
+    tableWidth: "100%",
+    tableHeight: "500px",
+    search: true,
+    pagination: 50,
+    paginationOptions: [25, 50, 100, 500],
+    columnSorting: true,
+    columnDrag: true,
+    columnResize: true,
+    rowDrag: true,
+    allowInsertRow: true,
+    allowInsertColumn: false,
+    allowDeleteRow: true,
+    allowDeleteColumn: false,
+  }],
+  // Event handlers - worksheet is first argument in v5
+  onchange: (worksheet) => saveToStorage(worksheet),
+  oninsertrow: (worksheet) => saveToStorage(worksheet),
+  ondeleterow: (worksheet) => saveToStorage(worksheet),
+  onmoverow: (worksheet) => saveToStorage(worksheet),
+  onsort: (worksheet) => saveToStorage(worksheet),
+});
+
+// Reset to original data
+function resetData() {
+  if (confirm("Reset all data? This cannot be undone.")) {
+    localStorage.removeItem(STORAGE_KEY);
+    const ws = spreadsheetInstance?.[0];
+    if (ws) {
+      ws.setData(convertToArrayData(initialData.roadSections));
+      saveToStorage(ws);
+    }
+  }
+}`}
+            </pre>
+          </section>
+
+          {/* Key Points */}
+          <section className="bg-card rounded-xl p-6 shadow-sm border border-border">
+            <h2 className="text-xl font-semibold text-foreground mb-4">Key Points</h2>
+            <pre className="bg-header text-header-foreground p-4 rounded-lg overflow-x-auto text-sm">
+{`// 1. jspreadsheet-ce v5 returns ARRAY of worksheets
+spreadsheetInstance = jspreadsheet(container, config);
+// Access first worksheet: spreadsheetInstance[0]
+
+// 2. Event handlers receive worksheet as FIRST argument
+onchange: (worksheet, cell, x, y, value) => { ... }
+
+// 3. Get data from worksheet instance
+const data = worksheet.getData();
+
+// 4. Set data on worksheet instance  
+worksheet.setData(newDataArray);
+
+// 5. localStorage is synchronous and simple
+localStorage.setItem(key, JSON.stringify(data));
+const data = JSON.parse(localStorage.getItem(key));`}
             </pre>
           </section>
 
